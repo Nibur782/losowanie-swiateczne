@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Świąteczne losowanie</title>
+<meta name="description" content="Kliknij swoje imię i wylosuj, komu robisz prezent.">
+<meta property="og:title" content="Świąteczne losowanie prezentów">
+<meta property="og:description" content="Kliknij swoje imię i wylosuj, komu robisz prezent.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#a3112a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ciepło, spokojnie, bardzo czytelnie - dla dziadków tak samo jak dla wnuków.
+   IDEA: kartka z imionami wyciągnięta z kapelusza pod choinką.
+   PICTURE: czerwony pas z girlandą bombek, pod nim duże kafle z imionami.
+   COLOUR and TYPE: śnieżna biel, świąteczna czerwień, ciemna zieleń choinki, złoto; Lexend (czytelny), duże litery.
+   LAYOUT: jedna kolumna, jeden krok na ekran, przyciski na całą szerokość. */
+:root{--bg:#fff;--ink:#14231c;--muted:#56665e;--card:#f3f6f4;--line:#cfdad4;--red:#a3112a;--redHi:#c2183a;--green:#0f5132;--gold:#c9962b}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1c17;--ink:#f2f6f3;--muted:#a8b8af;--card:#18291f;--line:#2e4639;--red:#b8142f;--redHi:#d42a48;--green:#7fd1a1;--gold:#e0b04a}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.5 Lexend,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:22px 16px 48px}
+h2{font-size:28px;line-height:1.15;margin:0 0 14px}
+p{margin:0 0 12px}
+.btn{display:block;width:100%;max-width:440px;margin:12px auto 0;min-height:62px;padding:14px 20px;border-radius:16px;font-family:inherit;font-weight:700;font-size:22px;line-height:1.2;cursor:pointer;border:2px solid var(--red);background:var(--red);color:#fff}
+.btn:active{background:var(--redHi)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.band{background:var(--red);color:#fff;text-align:center;padding:0 16px 26px;overflow:hidden}
+.band svg{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+.band h1{font-size:34px;font-size:clamp(30px,8vw,46px);line-height:1.08;margin:2px 0 6px}
+.band p{font-size:20px;margin:0;opacity:.95}
+</style>
+<header class="band">
+  <svg viewBox="0 0 560 96" aria-hidden="true">
+    <path d="M0 8 Q140 52 280 22 T560 14" fill="none" stroke="#e9d39a" stroke-width="2"/>
+    <g id="baubles"></g>
+  </svg>
+  <h1>Świąteczne losowanie</h1>
+  <p>Kto komu robi prezent?</p>
+</header>
+
+<style>
+.steps{background:var(--card);border-radius:16px;padding:14px 18px;margin:0 0 20px;font-size:20px}
+.steps ol{margin:0;padding-left:28px}
+.steps li{margin:2px 0}
+.label{font-weight:700;font-size:22px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.name{min-height:72px;padding:10px 8px;border-radius:16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-weight:700;font-size:23px;line-height:1.15;cursor:pointer;text-align:center}
+.name:active{background:var(--red);border-color:var(--red);color:#fff}
+.name.done{background:var(--card);color:var(--muted);border-style:dashed}
+.name small{display:block;font-weight:400;font-size:15px;margin-top:4px}
+.count{text-align:center;color:var(--muted);margin:18px 0 4px;font-size:18px}
+.hint{text-align:center;color:var(--muted);font-size:17px}
+.loading{text-align:center;color:var(--muted);padding:30px 0}
+</style>
+<main>
+  <section id="v-list">
+    <div class="steps">
+      <ol>
+        <li>Kliknij swoje imię.</li>
+        <li>Kliknij <b>„Tak, losuję”</b>.</li>
+      </ol>
+    </div>
+    <p class="label">Kliknij swoje imię:</p>
+    <p class="loading" id="loading">Wczytuję listę…</p>
+    <div class="grid" id="grid"></div>
+    <p class="count" id="count"></p>
+    <p class="hint">Każdy losuje tylko raz. Wylosowane imię zachowaj w tajemnicy.</p>
+  </section>
+
+<style>
+.center{text-align:center;padding-top:10px}
+.big{font-size:52px;font-size:clamp(44px,13vw,76px);font-weight:700;line-height:1.05;margin:14px 0 22px;overflow-wrap:anywhere}
+.big.win{color:var(--red);animation:pop .5s ease-out}
+.big.spin{color:var(--muted)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.note{background:var(--card);border-radius:16px;padding:14px 18px;max-width:440px;margin:0 auto;text-align:left;font-size:19px}
+.note p:last-child{margin:0}
+</style>
+  <section id="v-confirm" class="center" hidden>
+    <h2>Czy to na pewno Ty?</h2>
+    <div class="big" id="confirm-name"></div>
+    <button class="btn" id="go">Tak, losuję</button>
+    <button class="btn ghost" id="back">Nie, wróć</button>
+  </section>
+
+  <section id="v-drawing" class="center" hidden aria-live="polite">
+    <h2>Losuję…</h2>
+    <div class="big spin" id="spin">?</div>
+  </section>
+
+  <section id="v-result" class="center" hidden aria-live="polite">
+    <h2>Robisz prezent dla tej osoby:</h2>
+    <div class="big win" id="result-name"></div>
+    <div class="note">
+      <p><b>Zapamiętaj to imię</b> albo zrób zdjęcie ekranu. Nikomu nie mów!</p>
+      <p>Jeśli zapomnisz, napisz do Dawida.</p>
+    </div>
+    <button class="btn" id="done">Gotowe</button>
+  </section>
+
+  <section id="v-msg" class="center" hidden>
+    <h2 id="msg-title"></h2>
+    <p id="msg-text"></p>
+    <button class="btn" id="msg-back">Wróć</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var views = ['list', 'confirm', 'drawing', 'result', 'msg'];
+  var state = null, chosen = null, busy = false, nonces = {};
+
+  // Girlanda bombek w nagłówku
+  var cols = ['#ffffff', '#e9d39a', '#1f7a4d', '#ffffff', '#e9d39a', '#1f7a4d', '#ffffff'];
+  var g = '';
+  for (var i = 0; i < 7; i++) {
+    var x = 40 + i * 80, y = 30 + Math.round(10 * Math.sin(i * 1.3)), r = i % 2 ? 13 : 17, len = i % 2 ? 26 : 16;
+    g += '<line x1="' + x + '" y1="' + (y - 18) + '" x2="' + x + '" y2="' + (y + len - r) + '" stroke="#e9d39a" stroke-width="1.5"/>' +
+      '<rect x="' + (x - 4) + '" y="' + (y + len - r - 6) + '" width="8" height="6" rx="1.5" fill="#e9d39a"/>' +
+      '<circle cx="' + x + '" cy="' + (y + len) + '" r="' + r + '" fill="' + cols[i] + '"/>' +
+      '<circle cx="' + (x - r / 3) + '" cy="' + (y + len - r / 3) + '" r="' + (r / 4) + '" fill="#fff" opacity=".55"/>';
+  }
+  $('#baubles').innerHTML = g;
+
+  function show(v) {
+    views.forEach(function (x) { $('#v-' + x).hidden = x !== v; });
+    window.scrollTo(0, 0);
+  }
+
+  function message(title, text) {
+    $('#msg-title').textContent = title;
+    $('#msg-text').textContent = text;
+    show('msg');
+  }
+
+  function nonce() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+
+  function render() {
+    var grid = $('#grid');
+    grid.innerHTML = '';
+    $('#loading').hidden = true;
+    state.names.forEach(function (n) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'name';
+      b.textContent = n;
+      if (state.drawn.indexOf(n) !== -1) {
+        b.className += ' done';
+        var s = document.createElement('small');
+        s.textContent = '✓ już po losowaniu';
+        b.appendChild(s);
+      }
+      b.addEventListener('click', function () { pick(n); });
+      grid.appendChild(b);
+    });
+    $('#count').textContent = state.started
+      ? 'Losowało już ' + state.drawn.length + ' z ' + state.total + ' osób.'
+      : '';
+  }
+
+  function load() {
+    return fetch('/api/state', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { state = d; render(); })
+      .catch(function () {
+        $('#loading').textContent = 'Nie udało się wczytać listy. Sprawdź internet i odśwież stronę.';
+      });
+  }
+
+  function pick(n) {
+    if (!state) return;
+    if (!state.started) return message('Losowanie jeszcze się nie zaczęło', 'Spróbuj trochę później.');
+    if (state.drawn.indexOf(n) !== -1 && !nonces[n]) {
+      return message('To imię już losowało', 'Każdy losuje tylko raz. Jeśli to Ty i nie pamiętasz, komu robisz prezent, napisz do Dawida.');
+    }
+    chosen = n;
+    $('#confirm-name').textContent = n;
+    show('confirm');
+  }
+
+  function wait(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+
+  function spin(ms) {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return wait(600);
+    var el = $('#spin'), k = 0;
+    var t = setInterval(function () {
+      el.textContent = state.names[k++ % state.names.length];
+    }, 90);
+    return wait(ms).then(function () { clearInterval(t); });
+  }
+
+  $('#go').addEventListener('click', function () {
+    if (busy || !chosen) return;
+    busy = true;
+    show('drawing');
+    var req = fetch('/api/draw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: chosen, nonce: nonces[chosen] || (nonces[chosen] = nonce()) })
+    }).then(function (r) { return r.json(); });
+    Promise.all([req, spin(1800)]).then(function (out) {
+      var d = out[0];
+      busy = false;
+      if (d.ok) {
+        delete nonces[chosen]; // ponowne kliknięcie imienia nie pokaże wyniku drugi raz (np. wspólny telefon)
+        $('#result-name').textContent = d.recipient;
+        show('result');
+      } else if (d.reason === 'already') {
+        message('To imię już losowało', 'Każdy losuje tylko raz. Jeśli to Ty i nie pamiętasz, komu robisz prezent, napisz do Dawida.');
+      } else if (d.reason === 'not_started') {
+        message('Losowanie jeszcze się nie zaczęło', 'Spróbuj trochę później.');
+      } else {
+        message('Coś nie zadziałało', 'Sprawdź internet i spróbuj jeszcze raz.');
+      }
+    }).catch(function () {
+      busy = false;
+      message('Coś nie zadziałało', 'Sprawdź internet i spróbuj jeszcze raz.');
+    });
+  });
+
+  function backToList() { chosen = null; show('list'); load(); }
+  $('#back').addEventListener('click', backToList);
+  $('#done').addEventListener('click', function () { $('#result-name').textContent = ''; backToList(); });
+  $('#msg-back').addEventListener('click', backToList);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && !$('#v-list').hidden) load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

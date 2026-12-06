@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Losowanie - panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rzeczowo, jak lista organizatora.
+   IDEA: notes organizatora z listą uczestników i odhaczeniami.
+   PICTURE: tabela 16 osób ze statusem i wynikiem odkrywanym pojedynczo.
+   COLOUR and TYPE: jak strona losowania - biel, czerwień, zieleń; Lexend.
+   LAYOUT: jedna kolumna; niebezpieczny przycisk na samym dole, z potwierdzeniem. */
+:root{--bg:#fff;--ink:#14231c;--muted:#56665e;--card:#f3f6f4;--line:#cfdad4;--red:#a3112a;--green:#0f6b3f;--gold:#c9962b}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1c17;--ink:#f2f6f3;--muted:#a8b8af;--card:#18291f;--line:#2e4639;--red:#d42a48;--green:#7fd1a1;--gold:#e0b04a}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Lexend,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--red);color:#fff;padding:18px 16px}
+header h1{margin:0 auto;max-width:720px;font-size:26px;line-height:1.1}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h2{font-size:22px;margin:0 0 10px}
+.card{background:var(--card);border-radius:14px;padding:16px;margin:0 0 18px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;border:2px solid var(--red);background:var(--red);color:#fff;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.small{min-height:40px;padding:6px 12px;font-size:15px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.err{color:var(--red);font-weight:600;margin:10px 0 0}
+table{width:100%;border-collapse:collapse}
+td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td:first-child{font-weight:600}
+td:last-child{text-align:right;white-space:nowrap}
+.ok{color:var(--green);font-weight:600}
+.no{color:var(--muted)}
+.res{font-weight:700;color:var(--red)}
+.danger{border:2px dashed var(--red);background:transparent}
+@media (max-width:480px){td{padding:9px 3px;font-size:15px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Losowanie - panel organizatora</h1></header>
+<main>
+  <section id="login" class="card">
+    <form id="login-form">
+      <label for="pw">Hasło organizatora</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <div class="row"><button class="btn" type="submit">Wejdź</button></div>
+      <p class="err" id="login-err" hidden></p>
+    </form>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="card">
+      <h2 id="status-title"></h2>
+      <p id="status-text" style="margin:0"></p>
+      <div class="row">
+        <button class="btn" id="start" hidden>Rozpocznij losowanie</button>
+        <button class="btn ghost" id="refresh">Odśwież</button>
+      </div>
+    </div>
+
+    <div class="card" id="people-card" hidden>
+      <h2>Uczestnicy</h2>
+      <p class="no" style="margin:0 0 6px">Wynik odkrywasz pojedynczo, żeby nie zobaczyć wszystkich naraz.</p>
+      <table><tbody id="people"></tbody></table>
+    </div>
+
+    <div class="card danger" id="reset-card" hidden>
+      <h2>Nowe losowanie od zera</h2>
+      <p>Kasuje wszystkie dotychczasowe wyniki i losuje pary od nowa. Użyj po testach, zanim wyślesz link rodzinie.</p>
+      <div class="row" id="reset-ask"><button class="btn" id="reset">Losuj od nowa</button></div>
+      <div id="reset-confirm" hidden>
+        <p class="err">Na pewno? Wszystkie wyniki znikną i tego nie da się cofnąć.</p>
+        <div class="row">
+          <button class="btn" id="reset-yes">Tak, kasuj i losuj od nowa</button>
+          <button class="btn ghost" id="reset-no">Anuluj</button>
+        </div>
+      </div>
+    </div>
+    <p class="err" id="panel-err" hidden></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var password = '';
+
+  function fmt(iso) {
+    try {
+      return new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return iso; }
+  }
+
+  function api(body) {
+    body.password = password;
+    return fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (d) { d.status = r.status; return d; });
+    });
+  }
+
+  function panelError(t) {
+    var e = $('#panel-err');
+    e.textContent = t || '';
+    e.hidden = !t;
+  }
+
+  function render(d) {
+    var done = d.people.filter(function (p) { return p.drawnAt; }).length;
+    $('#start').hidden = d.started;
+    $('#people-card').hidden = !d.started;
+    $('#reset-card').hidden = !d.started;
+    if (!d.started) {
+      $('#status-title').textContent = 'Losowanie nie jest jeszcze rozpoczęte';
+      $('#status-text').textContent = 'Kliknij „Rozpocznij losowanie”, wtedy strona zacznie działać dla rodziny.';
+      return;
+    }
+    $('#status-title').textContent = 'Losowało ' + done + ' z ' + d.people.length;
+    $('#status-text').textContent = 'Pary wylosowane: ' + fmt(d.createdAt) + '.';
+    var tb = $('#people');
+    tb.innerHTML = '';
+    d.people.forEach(function (p) {
+      var tr = document.createElement('tr');
+      var a = document.createElement('td'); a.textContent = p.name;
+      var b = document.createElement('td');
+      b.className = p.drawnAt ? 'ok' : 'no';
+      b.textContent = p.drawnAt ? '✓ ' + fmt(p.drawnAt) : 'jeszcze nie';
+      var c = document.createElement('td');
+      var btn = document.createElement('button');
+      btn.className = 'btn ghost small';
+      btn.textContent = 'Pokaż wynik';
+      btn.addEventListener('click', function () {
+        if (btn.dataset.shown) {
+          c.innerHTML = ''; c.appendChild(btn);
+          btn.textContent = 'Pokaż wynik'; delete btn.dataset.shown;
+          return;
+        }
+        api({ action: 'reveal', name: p.name }).then(function (r) {
+          if (!r.ok) return panelError('Nie udało się pokazać wyniku.');
+          var s = document.createElement('span');
+          s.className = 'res';
+          s.textContent = '→ ' + r.recipient + ' ';
+          c.innerHTML = ''; c.appendChild(s); c.appendChild(btn);
+          btn.textContent = 'Ukryj'; btn.dataset.shown = '1';
+        }).catch(function () { panelError('Brak połączenia.'); });
+      });
+      c.appendChild(btn);
+      tr.appendChild(a); tr.appendChild(b); tr.appendChild(c);
+      tb.appendChild(tr);
+    });
+  }
+
+  function refresh() {
+    panelError('');
+    return api({ action: 'status' }).then(function (d) {
+      if (d.status === 401) { $('#panel').hidden = true; $('#login').hidden = false; return; }
+      if (!d.ok) return panelError('Coś nie zadziałało po stronie serwera.');
+      render(d);
+    }).catch(function () { panelError('Brak połączenia.'); });
+  }
+
+  $('#login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    password = $('#pw').value;
+    api({ action: 'status' }).then(function (d) {
+      if (d.status === 401) {
+        $('#login-err').textContent = 'Złe hasło.'; $('#login-err').hidden = false; return;
+      }
+      $('#login').hidden = true; $('#panel').hidden = false;
+      if (d.ok) render(d); else panelError('Coś nie zadziałało po stronie serwera.');
+    }).catch(function () {
+      $('#login-err').textContent = 'Brak połączenia.'; $('#login-err').hidden = false;
+    });
+  });
+
+  function reset() {
+    panelError('');
+    return api({ action: 'reset' }).then(function (d) {
+      if (!d.ok) return panelError('Nie udało się rozpocząć losowania.');
+      $('#reset-confirm').hidden = true; $('#reset-ask').hidden = false;
+      return refresh();
+    }).catch(function () { panelError('Brak połączenia.'); });
+  }
+
+  $('#refresh').addEventListener('click', refresh);
+  $('#start').addEventListener('click', reset);
+  $('#reset').addEventListener('click', function () { $('#reset-ask').hidden = true; $('#reset-confirm').hidden = false; });
+  $('#reset-no').addEventListener('click', function () { $('#reset-confirm').hidden = true; $('#reset-ask').hidden = false; });
+  $('#reset-yes').addEventListener('click', reset);
+})();
+</script>
+</body>
+</html>
